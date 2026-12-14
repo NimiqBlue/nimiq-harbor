@@ -122,6 +122,11 @@ export function SwapPanel({ wallet, language }: { wallet: WalletController; lang
 
     {balanceError && <div className="alert" role="status">{balanceError}</div>}
     {balanceHint && <p id="swap-balance-hint" className="alert swap-balance-hint" role="alert">{balanceHint}</p>}
+    {(from === 'EURe' || to === 'EURe') && (
+      <a className="eure-redeem" href="https://monerium.app/" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+        Redeem EURe via SEPA on Monerium<span aria-hidden="true"> ↗</span>
+      </a>
+    )}
     <dl className="quote-essentials"><div><dt>Minimum received</dt><dd title={executionFloor !== null ? `Exact indicative net minimum after included provider costs: ${formatUnits(executionFloor, (toToken?.decimals ?? 0))}` : undefined}>{executionFloor !== null ? `${displayAmount(formatUnits(executionFloor, (toToken?.decimals ?? 0)))} ${to === 'USDT' ? 'USDT0' : to} · net, indicative` : 'Shown with quote'}</dd></div><div><dt>Fees</dt><dd title={fees.title}>{fees.text}</dd></div></dl>
     <p className="action-note swap-preview-status" role="status">{error ? <strong>Quote unavailable</strong> : busy ? expired ? 'Updating · display-only preview.' : 'Updating quote…' : expired ? 'Expired · display only.' : !wallet.account ? 'Unsigned preview · connect a wallet to review.' : 'Quote preview · review before signing.'}{(error || expired && !busy) && <button className="text-button" disabled={busy || reviewActive} onClick={() => void requestQuote()}>Refresh quote</button>}</p>
     <FusionExecution onSettlement={onSettlement} wallet={wallet} enabled={!nimSelected && fusionStatus?.executionEnabled === true} intent={executionIntent} previewFloor={wallet.account && fusionQuote?.request.account.toLowerCase() === wallet.account.toLowerCase() ? executionFloor : null} previewId={wallet.account && fusionQuote?.request.account.toLowerCase() === wallet.account.toLowerCase() ? fusionQuote.id : undefined} previewValidUntil={wallet.account && fusionQuote?.request.account.toLowerCase() === wallet.account.toLowerCase() ? fusionQuote.expiresAt : undefined} onActivityChange={active => setReviewState(previous => previous.active === active ? previous : { active, slippage: active ? slippage : null })} reviewBlockedReason={balanceHint} deadlineMinutes={DEFAULT_SWAP_DEADLINE_MINUTES} settingsRevision={settingsRevision} />
@@ -137,10 +142,5 @@ export function SwapPanel({ wallet, language }: { wallet: WalletController; lang
     </div>
     <div className="swap-rate-slot">{rate && <details className="exchange-rate"><summary>1 {from === 'USDT' ? 'USDT0' : from} ≈ {rate.display} {to === 'USDT' ? 'USDT0' : to}</summary><p>From this indicative quote: {rate.amounts}. Exact rate: {rate.exact} {to === 'USDT' ? 'USDT0' : to} per {from === 'USDT' ? 'USDT0' : from}. Execution may differ.</p></details>}</div>
     {!fusionStatus?.executionEnabled && <p className="read-only-notice">Mainnet approvals and swaps are disabled. Nothing will be sent.</p>}
-    {(from === 'EURe' || to === 'EURe') && (
-      <a className="eure-redeem" href="https://monerium.app/" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
-        Redeem EURe via SEPA on Monerium<span aria-hidden="true"> ↗</span>
-      </a>
-    )}
   </section>;
 }
