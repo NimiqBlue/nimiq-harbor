@@ -26,7 +26,7 @@ export function PolBalance({ account, revision }: { account: Address | null; rev
   }, [account, key]);
   const current = result?.key === key ? result : null;
   return <div className="pol-balance" aria-label="Polygon POL balance">
-    <span>Polygon POL balance: <strong aria-live="polite">{!account ? 'Connect wallet' : !current ? 'Checking…' : current.value === null ? 'Unavailable' : `${displayPol(current.value)} POL`}</strong></span>
-    {account && <button type="button" className="text-button" onClick={() => setRefresh(value => value + 1)}>Refresh POL balance</button>}
+    <span>Balance: <strong aria-live="polite">{!account ? 'Connect wallet' : !current ? 'Checking…' : current.value === null ? 'Unavailable' : `${displayPol(current.value)} POL`}</strong></span>
+    {account && <button type="button" className="text-button" aria-label="Refresh POL balance" onClick={() => setRefresh(value => value + 1)}>Refresh</button>}
   </div>;
 }
