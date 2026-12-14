@@ -21,7 +21,7 @@ import { FusionExecution } from './FusionExecution';
 import { PolBalance } from './PolBalance';
 import { TokenPicker, tokenLabels as labels, type TokenSymbol as Symbol } from './TokenPicker';
 type AvailableSymbol = Exclude<Symbol, 'NIM'>;
-const issuerNames: Record<AvailableSymbol, string> = { USDC: 'Circle', USDT: 'Tether · USDT0' };
+const issuerNames: Record<AvailableSymbol, string> = { EURe: 'Monerium', USDC: 'Circle', USDT: 'Tether · USDT0' };
 function TokenContractSource({ symbol }: { symbol: AvailableSymbol }) {
   return <span className="token-contract-label">Official Polygon token contract. Verify here <a className="token-source" href={TOKENS[symbol].source} target="_blank" rel="noopener noreferrer" aria-label={`Verify ${symbol} Polygon contract on ${issuerNames[symbol]} documentation (opens in a new tab)`}>{issuerNames[symbol]} ↗</a></span>;
 }

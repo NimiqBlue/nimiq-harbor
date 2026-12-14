@@ -23,10 +23,16 @@ const { fusionNetFloor }=await import('../src/shared/fusion-net-output.ts');
 const { fusionPermitTokens, prepareFusionPermit }=await import('../src/fusion/permit-preparation.js');
 const { diagnosticPermit, permitDefinitions }=await import('../src/web/permit-diagnostic.js');
 
-test('registry and Fusion policy permit only the two canonical stablecoin directions',()=>{
- assert.deepEqual(Object.keys(TOKENS),['USDC','USDT','frxUSD','WPOL']);
+test('registry and Fusion policy permit only the six stablecoin directions',()=>{
+ assert.deepEqual(Object.keys(TOKENS),['EURe','USDC','USDT','frxUSD','WPOL']);
+ assert.equal(TOKENS.EURe.decimals,18);
+ assert.equal(TOKENS.EURe.address.toLowerCase(),'0xe0aea583266584dafbb3f9c3211d5588c73fea8d');
  assert.deepEqual(ALLOWLIST,Object.values(TOKENS));
- assert.deepEqual(DIRECTIONS,[[TOKENS.USDC,TOKENS.USDT],[TOKENS.USDT,TOKENS.USDC]]);
+ assert.deepEqual(DIRECTIONS,[
+  [TOKENS.EURe,TOKENS.USDC],[TOKENS.USDC,TOKENS.EURe],
+  [TOKENS.EURe,TOKENS.USDT],[TOKENS.USDT,TOKENS.EURe],
+  [TOKENS.USDC,TOKENS.USDT],[TOKENS.USDT,TOKENS.USDC],
+ ]);
  for(const tokenIn of ALLOWLIST)for(const tokenOut of ALLOWLIST){
   const supported: boolean=DIRECTIONS.some(([a,b])=>a===tokenIn && b===tokenOut);
   assert.equal(quoteRequest.safeParse({...request,tokenIn:tokenIn.address,tokenOut:tokenOut.address}).success,supported);
@@ -40,15 +46,16 @@ test('registry and Fusion policy permit only the two canonical stablecoin direct
  assert.equal(quoteRequest.safeParse({...request,amount:'15000000000'}).success,true);
 });
 
-test('server and browser retain exact canonical USDC and USDT0 permit domains only',()=>{
- assert.deepEqual(Object.keys(fusionPermitTokens),['USDC','USDT0']);
- assert.deepEqual(Object.keys(permitDefinitions),['USDC','USDT0']);
+test('server and browser retain exact EURe, USDC and USDT0 permit domains',()=>{
+ assert.deepEqual(Object.keys(fusionPermitTokens),['EURe','USDC','USDT0']);
+ assert.deepEqual(Object.keys(permitDefinitions),['EURe','USDC','USDT0']);
  const expected={
+  EURe:{name:'Monerium EURe',version:'1',verifyingContract:TOKENS.EURe.address,chainId:137},
   USDC:{name:'USD Coin',version:'2',verifyingContract:TOKENS.USDC.address,chainId:137},
   USDT0:{name:'USDT0',version:'1',verifyingContract:TOKENS.USDT.address,salt:viem.toHex(137n,{size:32})},
  };
  const now=1800000000;
- for(const key of ['USDC','USDT0'] as const){
+ for(const key of ['EURe','USDC','USDT0'] as const){
   const token=fusionPermitTokens[key];
   const data=diagnosticPermit(key,account,0n);
   assert.deepEqual(data.domain,expected[key]);

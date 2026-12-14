@@ -17,6 +17,7 @@ export const MAX_PERMIT_LIFETIME_SECONDS = MAX_SWAP_DEADLINE_SECONDS;
 
 export const MIN_PERMIT_LIFETIME_SECONDS = 30;
 export const fusionPermitTokens = Object.freeze({
+  EURe: Object.freeze({ address: '0xe0aea583266584dafbb3f9c3211d5588c73fea8d', name: 'Monerium EURe', version: '1', decimals: 18 }),
   USDC: Object.freeze({ address: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', name: 'USD Coin', version: '2', decimals: 6 }),
   USDT0: Object.freeze({ address: '0xc2132d05d31c914a87c6611c10748aeb04b58e8f', name: 'USDT0', version: '1', decimals: 6 }),
 } as const);

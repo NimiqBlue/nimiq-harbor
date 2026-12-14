@@ -3,7 +3,7 @@
 A mini app for Nimiq Pay: buy and sell crypto by bank transfer without KYC up to **CHF 999 per rolling 30-day period**, swap Polygon tokens and send payments from your wallet.
 
 - **Bank:** Buy, Sell and Swap through Mt Pelerin. Opens on Sell (Lightning to EUR). Buy excludes Lightning; Sell and Swap include it. Native Bitcoin replaces WBTC in the widget.
-- **DeFi Swap:** USDC ↔ USDT0 on Polygon through 1inch Fusion, with a fixed 15-minute order deadline. Starts at 10 USDT0; configured quotes can be previewed without connecting a wallet. Review and execution require an authorized Polygon account. USDT0 uses exact-amount approval paid in POL, not unlimited permission; unused approval remains until spent or revoked.
+- **DeFi Swap:** Swap between EURe, USDC and USDT0 on Polygon through 1inch Fusion, with a fixed 15-minute order deadline. Starts at 10 USDT0; configured quotes can be previewed without connecting a wallet. Review and execution require an authorized Polygon account. USDT0 uses exact-amount approval paid in POL, not unlimited permission; unused approval remains until spent or revoked.
 - **Lightning:** In the wallet menu, open **Pay with wallet → Pay Lightning invoice**. Pay a fixed-amount mainnet BOLT11 invoice with NIM or USDT in Nimiq Pay. Harbor can capture a matching Bank Sell/Swap invoice or accept a pasted one.
 - **Pay:** Send USDT0, USDC or POL on Polygon; ETH, XAUt, PAXG, EURC, USDT or USDC on Ethereum. Review the chain, amount and fees before confirming. The public source uses text identifiers in place of production token artwork.
 

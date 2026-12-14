@@ -4,6 +4,7 @@ import { TOKENS } from '../swap/registry';
 
 export const PERMIT_RPC = 'https://rpc-mainnet.matic.quiknode.pro';
 export const permitDefinitions = {
+  EURe: { address: TOKENS.EURe.address, name: 'Monerium EURe', version: '1' },
   USDC: { address: TOKENS.USDC.address, name: 'USD Coin', version: '2' },
   USDT0: { address: TOKENS.USDT.address, name: 'USDT0', version: '1' },
 } as const;

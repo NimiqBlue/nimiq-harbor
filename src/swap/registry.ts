@@ -24,6 +24,7 @@ const token = (
   });
 export const USDT_SOURCE_STRING = "0xc2132D05D31c914a87C6611C10748AEb04B58e8F";
 export const TOKENS = Object.freeze({
+  EURe: token("EURe", "0xE0aEa583266584DafBB3f9C3211d5588c73fEa8d", 18, "https://docs.monerium.com/contracts-v2/"),
   USDC: token(
     "USDC",
     "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
@@ -51,6 +52,10 @@ export const TOKENS = Object.freeze({
 });
 export const ALLOWLIST = Object.freeze(Object.values(TOKENS));
 export const DIRECTIONS = Object.freeze([
+  [TOKENS.EURe, TOKENS.USDC],
+  [TOKENS.USDC, TOKENS.EURe],
+  [TOKENS.EURe, TOKENS.USDT],
+  [TOKENS.USDT, TOKENS.EURe],
   [TOKENS.USDC, TOKENS.USDT],
   [TOKENS.USDT, TOKENS.USDC],
 ] as const);

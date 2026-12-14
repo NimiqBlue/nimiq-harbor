@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { TOKENS } from '../swap/registry';
 
-export const tokenLabels = { USDC: 'Circle USDC™', USDT: 'Tether USD₮', NIM: 'Nimiq' };
+export const tokenLabels = { EURe: 'Monerium EURe', USDC: 'Circle USDC™', USDT: 'Tether USD₮', NIM: 'Nimiq' };
 export type TokenSymbol = keyof typeof tokenLabels;
 
 export function TokenAvatar({ symbol }: { symbol: TokenSymbol }) {
