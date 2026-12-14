@@ -137,5 +137,10 @@ export function SwapPanel({ wallet, language }: { wallet: WalletController; lang
     </div>
     <div className="swap-rate-slot">{rate && <details className="exchange-rate"><summary>1 {from === 'USDT' ? 'USDT0' : from} ≈ {rate.display} {to === 'USDT' ? 'USDT0' : to}</summary><p>From this indicative quote: {rate.amounts}. Exact rate: {rate.exact} {to === 'USDT' ? 'USDT0' : to} per {from === 'USDT' ? 'USDT0' : from}. Execution may differ.</p></details>}</div>
     {!fusionStatus?.executionEnabled && <p className="read-only-notice">Mainnet approvals and swaps are disabled. Nothing will be sent.</p>}
+    {(from === 'EURe' || to === 'EURe') && (
+      <a className="eure-redeem" href="https://monerium.app/" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+        Redeem EURe via SEPA on Monerium<span aria-hidden="true"> ↗</span>
+      </a>
+    )}
   </section>;
 }
