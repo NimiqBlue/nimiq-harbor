@@ -7,7 +7,8 @@ import { PayTransferReceipt } from './PayTransferReceipt';
 import type { Payment } from './pay-receipt';
 import {ASSETS,NETWORKS,preflight,walletRead,quantity,same,rejected,balance,fee,enough,maxNative,parseAmount,format,transfer,hex,validPayAddress,type Asset,type Network,type Provider} from './pay-core';
 type Wallet={provider:Provider|null;account:string|null;selectionRevision:number;chainId?:number|null};
-type Draft={asset:Asset;from:string;to:string;units:bigint;gas:bigint;gasPrice:bigint;fee:bigint;native:bigint;stamp:number;created:number};
+import { eligible, journal, previous, assertReady, quote, sendGasless, paymentLock, pins, type Quote } from './pay-gasless';
+type Draft={asset:Asset;from:string;to:string;units:bigint;stamp:number;created:number;revision:string} & ({quote:Quote}|{gas:bigint;gasPrice:bigint;fee:bigint;native:bigint});
 let physical=false;
 export function ManualBankSend({wallet,onOpen,restoreFocus,hideTrigger=false}:{wallet:Wallet;onOpen:()=>void;restoreFocus:()=>void;hideTrigger?:boolean}){
  const dialog=useRef<HTMLDialogElement|null>(null),latest=useRef(wallet);latest.current=wallet;
@@ -55,7 +56,7 @@ export function ManualBankSend({wallet,onOpen,restoreFocus,hideTrigger=false}:{w
   const guard=()=>{const i=inputs.current;if(epoch.current!==stamp||latest.current.provider!==p||latest.current.selectionRevision!==rev||!same(latest.current.account,from)||!dialog.current?.open||!i.open||i.tab!=='tokens'||(Object.keys(snapshot) as (keyof typeof snapshot)[]).some(k=>snapshot[k]!==i[k]))throw Error('Wallet or payment input changed. Review again.');};
   return{p,from,stamp,guard,check:()=>preflight(p,from,network,guard)};
  }
- async function action(kind:'review'|'max'|'send'|'switch'){
+ async function action(kind:'review'|'direct'|'max'|'send'|'switch'){
   if(flight.current||physical||uncertain||payment||!dialog.current?.open||tab!=='tokens')return;flight.current=true;physical=true;setBusy(true);setMessage('');let attempted=false;let start=epoch.current;
   try{
    const c=capture();
@@ -71,28 +72,44 @@ export function ManualBankSend({wallet,onOpen,restoreFocus,hideTrigger=false}:{w
     setMessage(`${expected.name} selected. Review the transfer separately; nothing was sent.`);return;
    }
    await c.check();
+   const state=eligible(asset)?journal(c.from):null;
+   if(state?.pending){setDraft(null);setPayment(previous(state.pending));return;}
    if(!validPayAddress(to))throw Error('Enter a valid nonzero recipient address.');
    if(kind==='max'){
     invalidate();start=epoch.current;const m=capture();const units=await maxNative(asset,m.from,to,m.check);m.guard();setAmount(format(units,asset.decimals));return;
    }
-   if(kind==='review'){
+   if(kind==='review'||kind==='direct'){
     setDraft(null);const units=parseAmount(amount,asset.decimals);
+    const base={asset,from:c.from,to,units,stamp:c.stamp,revision:state?.revision??''};
+    if(state&&kind==='review'){
+     const q=await quote(asset).catch(()=>null);c.guard();
+     if(!q||Date.now()>=q.expiresAt*1000)throw Error('Gasless quote unavailable. Retry or review the POL fee instead.');
+     if(await balance(asset,c.from)<units+BigInt(q.fee))throw Error(`Insufficient ${asset.symbol} for amount plus fee. Reduce the amount or review the POL fee.`);
+     await c.check();setDraft({...base,quote:q,created:Date.now()});return;
+    }
     await enough(asset,c.from,units,0n);c.guard();const f=await fee(asset,c.from,to,units);c.guard();const native=await enough(asset,c.from,units,f.fee);await c.check();
-    setDraft({asset,from:c.from,to,units,...f,native,stamp:c.stamp,created:Date.now()});return;
+    setDraft({...base,...f,native,created:Date.now()});return;
    }
    const d=draft;if(!d||d.stamp!==c.stamp||d.asset.key!==key||d.to!==to||d.units!==parseAmount(amount,asset.decimals)||Date.now()-d.created>60000)throw Error('Review expired or payment changed. Review again.');
    const execute=async()=>{
+    if(!same(d.from,c.from))throw Error('Wallet changed. Review again.');
+    if('quote' in d){
+     setDraft(null);
+     const receipt=await sendGasless(d,c.p,c.check).catch(()=>{throw Error('Gasless authorization incomplete. Review again to check status.');});
+     c.guard();setPayment(receipt);setRefresh(v=>v+1);return;
+    }
     await c.check();const f=await fee(d.asset,d.from,d.to,d.units);c.guard();
     if(f.gas>d.gas||f.gasPrice>d.gasPrice)throw Error('Network fee increased. Review the transfer again.');
     await enough(d.asset,d.from,d.units,d.fee);await c.check();
     if(Date.now()-d.created>60000)throw Error('Review expired. Review again.');
+    if(eligible(d.asset))assertReady(d.from,d.revision);
     setDraft(null);attempted=true;
     const result=await c.p.request({method:'eth_sendTransaction',params:[{...transfer(d.asset,d.from,d.to,d.units),chainId:NETWORKS[d.asset.network].hex,gas:hex(d.gas),gasPrice:hex(d.gasPrice)}]});
     if(typeof result!=='string'||!/^0x[0-9a-f]{64}$/i.test(result))throw Error('Unknown result');
     // Never project a held response onto another account/input/network.
     c.guard();setPayment({hash:result,asset:d.asset,from:d.from,to:d.to,units:d.units});setRefresh(v=>v+1);
    };
-   if(navigator.locks)await navigator.locks.request('harbor.manual-send.pending.v2',{ifAvailable:true},async lock=>{if(!lock)throw Error('Another payment request is pending. Check your wallet.');await execute();});else throw Error('Secure payment locking is unavailable in this browser. Use a supported secure browser.');
+   if(navigator.locks)await navigator.locks.request(paymentLock,{ifAvailable:true},async lock=>{if(!lock)throw Error('Another payment request is pending. Check your wallet.');await execute();});else throw Error('Secure payment locking is unavailable in this browser. Use a supported secure browser.');
   }catch(e){
    setDraft(null);
    if(attempted){if(rejected(e))setMessage('Wallet request declined. Nothing was resubmitted. Review again to retry.');else{setUncertain(true);setMessage('Wallet request outcome unknown. Check your wallet and the explorer before any new payment. Harbor will not retry; sending again could duplicate payment.');}}
@@ -137,10 +154,23 @@ export function ManualBankSend({wallet,onOpen,restoreFocus,hideTrigger=false}:{w
   <p role="status">{asset.symbol} balance: {!wallet.account?'Connect a wallet':visible??'Loading…'}</p>
   <label>Exact amount<input placeholder="0.00" value={amount} disabled={busy} onChange={e=>{invalidate();setAmount(e.target.value);}} inputMode="decimal" autoComplete="off"/></label>
   {!asset.address&&<button className="text-button" disabled={busy||!wallet.account||chain!==NETWORKS[network].id||uncertain} onClick={()=>void action('max')}>Max</button>}
-  {draft&&<div className="manual-send-review"><strong>Confirm irreversible transfer</strong><p>From: <code>{draft.from}</code></p><p>To: <code>{draft.to}</code></p><p>Exact amount: {format(draft.units,draft.asset.decimals)} {draft.asset.symbol}</p><p>{NETWORKS[draft.asset.network].name} mainnet · Chain {NETWORKS[draft.asset.network].id}</p>{draft.asset.address&&<p>Token contract: <code>{draft.asset.address}</code></p>}<p>Conservative maximum network fee: {format(draft.fee,18)} {NETWORKS[draft.asset.network].native} (20% gas-limit margin, twice the sampled gas price; actual fee may be lower).</p><p>Total reserved: {draft.asset.address?`${format(draft.units,draft.asset.decimals)} ${draft.asset.symbol} + ${format(draft.fee,18)} ${NETWORKS[draft.asset.network].native}`:`${format(draft.units+draft.fee,18)} ${NETWORKS[draft.asset.network].native}`}</p><button className="primary full" disabled={busy||uncertain} onClick={()=>void action('send')}>Confirm and open wallet</button></div>}
+  {draft&&'quote' in draft&&<div className="manual-send-review">
+   <strong>Gasless · Polygon · Chain 137</strong>
+   <p>From: <code>{draft.from}</code></p><p>To: <code>{draft.to}</code></p>
+   <p>Recipient gets: {format(draft.units,6)} {asset.symbol}</p>
+   <p>Relay fee: {format(BigInt(draft.quote.fee),6)} {asset.symbol} · No POL needed</p>
+   <p>Total: {format(draft.units+BigInt(draft.quote.fee),6)} {asset.symbol}</p>
+   <p>Sign a permit for this total, then the transfer to your recipient. Nimiq Gasless Transfer: <code>{pins.transfer.address}</code></p>
+   <button className="primary full" disabled={busy||uncertain} onClick={()=>void action('send')}>Confirm gasless transfer</button>
+  </div>}
+  {draft&&'gas' in draft&&<div className="manual-send-review"><strong>Confirm irreversible transfer</strong><p>From: <code>{draft.from}</code></p><p>To: <code>{draft.to}</code></p><p>Exact amount: {format(draft.units,draft.asset.decimals)} {draft.asset.symbol}</p><p>{NETWORKS[draft.asset.network].name} mainnet · Chain {NETWORKS[draft.asset.network].id}</p>{draft.asset.address&&<p>Token contract: <code>{draft.asset.address}</code></p>}<p>Conservative maximum network fee: {format(draft.fee,18)} {NETWORKS[draft.asset.network].native} (20% gas-limit margin, twice the sampled gas price; actual fee may be lower).</p><p>Total reserved: {draft.asset.address?`${format(draft.units,draft.asset.decimals)} ${draft.asset.symbol} + ${format(draft.fee,18)} ${NETWORKS[draft.asset.network].native}`:`${format(draft.units+draft.fee,18)} ${NETWORKS[draft.asset.network].native}`}</p><button className="primary full" disabled={busy||uncertain} onClick={()=>void action('send')}>Confirm and open wallet</button></div>}
   {(message||uncertain)&&<p role="status">{uncertain?'Wallet request outcome unknown. Check your wallet and the explorer before any new payment. Harbor will not retry; sending again could duplicate payment.':message}</p>}
   {busy&&<p role="status">Waiting for wallet or read-only network checks… Do not send again.</p>}
-  {!draft&&<button className="primary full" disabled={busy||!wallet.account||chain!==NETWORKS[network].id||uncertain} onClick={()=>void action('review')}>Review transfer</button>}
+  {!draft&&<button className="primary full" disabled={busy||!wallet.account||chain!==NETWORKS[network].id||uncertain} onClick={()=>void action('review')}>{eligible(asset)?'Review gasless transfer':'Review transfer'}</button>}
+  {eligible(asset)&&(!draft||'quote' in draft)&&<>
+   <button type="button" className="secondary full" disabled={busy||!wallet.account||chain!==137||uncertain} onClick={()=>void action('direct')}>Review with POL instead</button>
+   <p className="fine-print">Gasless payments share transfer details with the Nimiq relay. Only use this option if the recipient accepts payments via smart contracts.</p>
+  </>}
   <p className="fine-print">Read-only checks share the selected address and transfer details with the selected network’s independent RPC. Selecting a network or token never switches your wallet or sends a transaction.</p>
   </>}
   </div>

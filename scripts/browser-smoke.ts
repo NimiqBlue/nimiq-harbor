@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import assert from 'node:assert/strict';
 
 // Real built frontend + real unconfigured backend. Wallet/RPC are synthetic;
-// every external request is intercepted, all signatures/sends throw.
+// By default all outbound requests are blocked. CHECK_GASLESS_QUOTES=1 permits fee/info and read-only Polygon calls. No signing or sending.
 const probe = createServer();
 await new Promise<void>(resolve => probe.listen(0, '127.0.0.1', resolve));
 const port = (probe.address() as { port: number }).port;
@@ -29,13 +29,22 @@ try {
   for (const width of [360, 1280]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
     await context.routeWebSocket('**/*', socket => socket.close());
+    let readOnlyRelay=process.env.CHECK_GASLESS_QUOTES==='1';
     await context.route('**/*', async route => {
       const req = route.request(), url = new URL(req.url());
       if (url.origin === origin && req.method() === 'GET') return route.continue();
+      if(url.hostname==='nim-gasless-relayer.up.railway.app'){
+        if(readOnlyRelay&&req.method()==='GET'&&['/v1/info','/v1/fee'].includes(url.pathname))return route.continue();
+        return route.abort();
+      }
       // Synthetic read-only fallback RPC; no outbound request is forwarded.
       if (req.method() === 'POST' && url.origin !== origin) {
         let data: unknown;
         try { data = req.postDataJSON(); } catch { return route.abort(); }
+        if(readOnlyRelay&&url.hostname==='polygon.drpc.org'){
+          const call=data as {method:string;params?:{data?:string}[]};
+          if(call.method==='eth_getCode'||(call.method==='eth_call'&&!call.params?.[0]?.data?.startsWith('0x70a08231')))return route.continue();
+        }
         const answer = (x: { id: unknown; method: string }) => {
           const read: Record<string, string> = { eth_blockNumber: '0x123456', eth_chainId: '0x89', eth_getBalance: '0xde0b6b3a7640000', eth_estimateGas: '0x5208', eth_gasPrice: '0x3b9aca00', eth_call: `0x${(100000000n).toString(16).padStart(64, '0')}` };
           assert.ok(read[x.method], `forbidden external method ${x.method}`);
@@ -90,6 +99,28 @@ try {
     const dialog = page.getByRole('dialog', { name: 'Pay with wallet' });
     await dialog.waitFor();
     await dialog.getByLabel('Recipient address').fill('0x2222222222222222222222222222222222222222');
+    if(readOnlyRelay){
+      for(const token of ['USDT0','USDC']){
+        await dialog.getByRole('button',{name:token,exact:true}).click();
+        await dialog.getByPlaceholder('0.00').fill('1');
+        await dialog.getByText('Review gasless transfer',{exact:true}).click();
+        await dialog.getByText(/No POL needed/).waitFor({timeout:15000});
+        assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
+        await dialog.getByText('Confirm gasless transfer',{exact:true}).click();
+        await dialog.getByText(/Gasless authorization incomplete/).waitFor();
+        assert.deepEqual(await page.evaluate(()=>(window as unknown as {forbiddenCalls:string[]}).forbiddenCalls.splice(0)),['eth_signTypedData_v4']);
+        console.log('PASS',width,token,'live quote and domain, synthetic balance, permit refused without signing');
+      }
+      readOnlyRelay=false;
+    }
+    await dialog.getByRole('button',{name:'USDT0',exact:true}).click();
+    await dialog.getByPlaceholder('0.00').fill('1');
+    await dialog.getByText('Review gasless transfer',{exact:true}).click();
+    await dialog.getByText(/Gasless quote unavailable/).waitFor();
+    await dialog.getByText('Review with POL instead',{exact:true}).click();
+    await dialog.getByText(/Conservative maximum network fee: .* POL/).waitFor();
+    await dialog.getByText('Confirm and open wallet',{exact:true}).waitFor();
+    console.log('PASS',width,'offline relay requires separate POL review and confirmation');
     for (const token of ['USDT0', 'USDC', 'POL']) {
       const button = dialog.getByRole('button', { name: token, exact: true });
       await button.click(); assert.equal(await button.getAttribute('aria-pressed'), 'true');

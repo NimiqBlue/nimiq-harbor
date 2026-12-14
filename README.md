@@ -66,6 +66,10 @@ The Bank widget loads directly from Mt Pelerin. Harbor does not proxy its reques
 
 Lightning recovery stores the invoice, payment hash, attempt/cancellation provenance, optional wallet transaction hash and swap ID, timestamps and status in this origin's browser localStorage (`harbor.lightning.v2`). Invoice capture alone is not persisted. Recovery checks send the swap ID to `https://api.go.fastspot.io` (without credentials or referrer); that service also sees connection metadata. Paying sends the invoice to Nimiq Pay only after an explicit click and wallet approval. Recovery exports contain payment details: keep them private. Clearing storage, changing origins or using another device loses local duplicate-payment protection; it never proves non-payment or authorizes repayment.
 
+For Polygon USDT0 and native USDC, Pay defaults to a Nimiq relay quote. The recipient gets the entered amount; the sender pays the displayed fee on top in the same token. Check recipient compatibility with contract payments first. Review with POL instead uses a separate direct transfer confirmation. Ethereum still requires ETH. Allow https://nim-gasless-relayer.up.railway.app in connect-src at the HTTPS ingress. Run CHECK_GASLESS_QUOTES=1 npm run test:e2e for read-only external checks with synthetic balances and refused signatures.
+
+The relay receives signed transfer details. Harbor stores the unsigned request, authorization digest and request ID locally for recovery, never the signatures. Reopen Pay and review either Polygon stablecoin with the same account to check an unresolved transfer. Do not clear storage, change devices or retry elsewhere while pending: the guard is browser-local. A relay timeout is not proof of failure.
+
 Pay and Swap separately process wallet addresses and operational data. Copied recipient/amount details may be shared with RPC services; blockchain activity is public and not necessarily anonymous. Hosting infrastructure may receive ordinary access metadata such as IP addresses. See the in-app Privacy page.
 
 ## Checks and limitations

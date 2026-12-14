@@ -1,6 +1,6 @@
 import { hex, rpc, same, transfer, type Asset } from './pay-core';
 
-export type Payment = { hash:string; asset:Asset; from:string; to:string; units:bigint };
+export type Payment = { pending?:import('./pay-gasless').Pending; hash:string; asset:Asset; from:string; to:string; units:bigint };
 export type ReceiptState = 'pending'|'confirmed'|'failed'|'unverified';
 
 const hashPattern = /^0x[0-9a-f]{64}$/i;
